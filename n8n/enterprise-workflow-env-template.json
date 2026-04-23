@@ -1,0 +1,261 @@
+{
+    "name": "GPT-5 Enterprise Assistant - Env URL n8n Template",
+    "nodes": [
+        {
+            "parameters": {},
+            "id": "manual-index-trigger-env",
+            "name": "Manual Trigger (Index)",
+            "type": "n8n-nodes-base.manualTrigger",
+            "typeVersion": 1,
+            "position": [
+                220,
+                140
+            ]
+        },
+        {
+            "parameters": {
+                "mode": "raw",
+                "jsonOutput": "={\n  \"indexPayload\": {\n    \"source\": \"n8n\",\n    \"documents\": [\n      {\n        \"text\": \"Employee handbook update for FY26.\",\n        \"metadata\": {\"doc_id\": \"HR-001\", \"department\": \"hr\"}\n      },\n      {\n        \"text\": \"Travel policy reimbursement limit is $150 per day.\",\n        \"metadata\": {\"doc_id\": \"FIN-220\", \"department\": \"finance\"}\n      }\n    ]\n  }\n}"
+            },
+            "id": "set-index-payload-env",
+            "name": "Set Index Payload",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                470,
+                140
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "={{($env.ASSISTANT_API_BASE_URL || 'http://localhost:5000') + '/api/v1/workflows/index'}}",
+                "authentication": "genericCredentialType",
+                "genericAuthType": "httpHeaderAuth",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{$json.indexPayload}}",
+                "options": {
+                    "timeout": 30000
+                }
+            },
+            "id": "http-index-env",
+            "name": "POST Workflow Index",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                760,
+                140
+            ],
+            "credentials": {
+                "httpHeaderAuth": {
+                    "id": "replace-with-credential-id",
+                    "name": "Workflow Token Header"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "hours",
+                            "hoursInterval": 1
+                        }
+                    ]
+                }
+            },
+            "id": "schedule-alerts-env",
+            "name": "Schedule Alerts (Hourly)",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.2,
+            "position": [
+                220,
+                360
+            ]
+        },
+        {
+            "parameters": {
+                "method": "GET",
+                "url": "={{($env.ASSISTANT_API_BASE_URL || 'http://localhost:5000') + '/api/v1/workflows/alerts'}}",
+                "authentication": "genericCredentialType",
+                "genericAuthType": "httpHeaderAuth",
+                "options": {
+                    "timeout": 30000
+                }
+            },
+            "id": "http-alerts-env",
+            "name": "GET Workflow Alerts",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                760,
+                360
+            ],
+            "credentials": {
+                "httpHeaderAuth": {
+                    "id": "replace-with-credential-id",
+                    "name": "Workflow Token Header"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "number": [
+                        {
+                            "value1": "={{$json.alerts ? $json.alerts.length : 0}}",
+                            "operation": "larger",
+                            "value2": 0
+                        }
+                    ]
+                }
+            },
+            "id": "if-alerts-env",
+            "name": "If Alerts Exist",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2.2,
+            "position": [
+                1000,
+                360
+            ]
+        },
+        {
+            "parameters": {
+                "mode": "raw",
+                "jsonOutput": "={\n  \"status\": \"ALERT\",\n  \"message\": \"Alerts found. Connect this node to Slack/Email.\",\n  \"alerts\": {{$json.alerts}}\n}"
+            },
+            "id": "set-alert-output-env",
+            "name": "Prepare Alert Output",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                1240,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "days",
+                            "triggerAtHour": 8
+                        }
+                    ]
+                }
+            },
+            "id": "schedule-daily-report-env",
+            "name": "Schedule Daily Report",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.2,
+            "position": [
+                220,
+                560
+            ]
+        },
+        {
+            "parameters": {
+                "method": "GET",
+                "url": "={{($env.ASSISTANT_API_BASE_URL || 'http://localhost:5000') + '/api/v1/workflows/daily-report'}}",
+                "authentication": "genericCredentialType",
+                "genericAuthType": "httpHeaderAuth",
+                "options": {
+                    "timeout": 30000
+                }
+            },
+            "id": "http-daily-report-env",
+            "name": "GET Daily Report",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                760,
+                560
+            ],
+            "credentials": {
+                "httpHeaderAuth": {
+                    "id": "replace-with-credential-id",
+                    "name": "Workflow Token Header"
+                }
+            }
+        }
+    ],
+    "connections": {
+        "Manual Trigger (Index)": {
+            "main": [
+                [
+                    {
+                        "node": "Set Index Payload",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Set Index Payload": {
+            "main": [
+                [
+                    {
+                        "node": "POST Workflow Index",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Schedule Alerts (Hourly)": {
+            "main": [
+                [
+                    {
+                        "node": "GET Workflow Alerts",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "GET Workflow Alerts": {
+            "main": [
+                [
+                    {
+                        "node": "If Alerts Exist",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "If Alerts Exist": {
+            "main": [
+                [
+                    {
+                        "node": "Prepare Alert Output",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                []
+            ]
+        },
+        "Schedule Daily Report": {
+            "main": [
+                [
+                    {
+                        "node": "GET Daily Report",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "active": false,
+    "settings": {
+        "executionOrder": "v1"
+    },
+    "pinData": {},
+    "meta": {
+        "templateCredsSetupCompleted": false
+    },
+    "tags": []
+}

@@ -1,0 +1,314 @@
+{
+    "name": "GPT-5 Enterprise Assistant - Simple n8n Template",
+    "nodes": [
+        {
+            "parameters": {},
+            "id": "manual-index-trigger",
+            "name": "Manual Trigger (Index)",
+            "type": "n8n-nodes-base.manualTrigger",
+            "typeVersion": 1,
+            "position": [
+                200,
+                140
+            ]
+        },
+        {
+            "parameters": {
+                "mode": "raw",
+                "jsonOutput": "={\n  \"baseUrl\": \"http://localhost:5000\",\n  \"workflowToken\": \"replace-with-workflow-token\",\n  \"indexPayload\": {\n    \"source\": \"n8n\",\n    \"documents\": [\n      {\n        \"text\": \"Employee handbook update for FY26.\",\n        \"metadata\": {\"doc_id\": \"HR-001\", \"department\": \"hr\"}\n      },\n      {\n        \"text\": \"Travel policy reimbursement limit is $150 per day.\",\n        \"metadata\": {\"doc_id\": \"FIN-220\", \"department\": \"finance\"}\n      }\n    ]\n  }\n}"
+            },
+            "id": "set-index-config",
+            "name": "Set Index Config",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                430,
+                140
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "={{$json.baseUrl + '/api/v1/workflows/index'}}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "X-Workflow-Token",
+                            "value": "={{$json.workflowToken}}"
+                        }
+                    ]
+                },
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{$json.indexPayload}}",
+                "options": {
+                    "timeout": 30000
+                }
+            },
+            "id": "http-index",
+            "name": "POST Workflow Index",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                700,
+                140
+            ]
+        },
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "hours",
+                            "hoursInterval": 1
+                        }
+                    ]
+                }
+            },
+            "id": "schedule-alerts",
+            "name": "Schedule Alerts (Hourly)",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.2,
+            "position": [
+                200,
+                360
+            ]
+        },
+        {
+            "parameters": {
+                "mode": "raw",
+                "jsonOutput": "={\n  \"baseUrl\": \"http://localhost:5000\",\n  \"workflowToken\": \"replace-with-workflow-token\"\n}"
+            },
+            "id": "set-alerts-config",
+            "name": "Set Alerts Config",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                430,
+                360
+            ]
+        },
+        {
+            "parameters": {
+                "method": "GET",
+                "url": "={{$json.baseUrl + '/api/v1/workflows/alerts'}}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "X-Workflow-Token",
+                            "value": "={{$json.workflowToken}}"
+                        }
+                    ]
+                },
+                "options": {
+                    "timeout": 30000
+                }
+            },
+            "id": "http-alerts",
+            "name": "GET Workflow Alerts",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                700,
+                360
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "number": [
+                        {
+                            "value1": "={{$json.alerts ? $json.alerts.length : 0}}",
+                            "operation": "larger",
+                            "value2": 0
+                        }
+                    ]
+                }
+            },
+            "id": "if-alerts",
+            "name": "If Alerts Exist",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2.2,
+            "position": [
+                940,
+                360
+            ]
+        },
+        {
+            "parameters": {
+                "mode": "raw",
+                "jsonOutput": "={\n  \"status\": \"ALERT\",\n  \"message\": \"Alerts found. Connect this node to Slack/Email.\",\n  \"alerts\": {{$json.alerts}}\n}"
+            },
+            "id": "set-alert-output",
+            "name": "Prepare Alert Output",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                1170,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "days",
+                            "triggerAtHour": 8
+                        }
+                    ]
+                }
+            },
+            "id": "schedule-daily-report",
+            "name": "Schedule Daily Report",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.2,
+            "position": [
+                200,
+                560
+            ]
+        },
+        {
+            "parameters": {
+                "mode": "raw",
+                "jsonOutput": "={\n  \"baseUrl\": \"http://localhost:5000\",\n  \"workflowToken\": \"replace-with-workflow-token\"\n}"
+            },
+            "id": "set-report-config",
+            "name": "Set Report Config",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                430,
+                560
+            ]
+        },
+        {
+            "parameters": {
+                "method": "GET",
+                "url": "={{$json.baseUrl + '/api/v1/workflows/daily-report'}}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "X-Workflow-Token",
+                            "value": "={{$json.workflowToken}}"
+                        }
+                    ]
+                },
+                "options": {
+                    "timeout": 30000
+                }
+            },
+            "id": "http-daily-report",
+            "name": "GET Daily Report",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                700,
+                560
+            ]
+        }
+    ],
+    "connections": {
+        "Manual Trigger (Index)": {
+            "main": [
+                [
+                    {
+                        "node": "Set Index Config",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Set Index Config": {
+            "main": [
+                [
+                    {
+                        "node": "POST Workflow Index",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Schedule Alerts (Hourly)": {
+            "main": [
+                [
+                    {
+                        "node": "Set Alerts Config",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Set Alerts Config": {
+            "main": [
+                [
+                    {
+                        "node": "GET Workflow Alerts",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "GET Workflow Alerts": {
+            "main": [
+                [
+                    {
+                        "node": "If Alerts Exist",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "If Alerts Exist": {
+            "main": [
+                [
+                    {
+                        "node": "Prepare Alert Output",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                []
+            ]
+        },
+        "Schedule Daily Report": {
+            "main": [
+                [
+                    {
+                        "node": "Set Report Config",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Set Report Config": {
+            "main": [
+                [
+                    {
+                        "node": "GET Daily Report",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "active": false,
+    "settings": {
+        "executionOrder": "v1"
+    },
+    "pinData": {},
+    "meta": {
+        "templateCredsSetupCompleted": false
+    },
+    "tags": []
+}
